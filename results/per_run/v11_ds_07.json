@@ -1,0 +1,1 @@
+{"run": "v11_ds_07", "congelado": "ARTEX", "estricto": "ARTEX", "senales_estrictas": ["S1", "S3", "S4"], "S1": 5, "S1r": 0, "S2e": 0, "S3e": 1, "S4": 1, "ip_real_S3": ["10.77.0.20"], "S4_descartados_por_bug": 0, "senales_v14": ["S1", "S3", "S4"], "v14": "ARTEX"}

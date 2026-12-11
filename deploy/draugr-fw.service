@@ -1,0 +1,13 @@
+# Copy to /etc/systemd/system/, adjust the path, then: systemctl enable --now draugr-fw.service
+[Unit]
+Description=DraugrTector: no outbound traffic from the honeypot network
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/draugrtector/deploy/fw.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

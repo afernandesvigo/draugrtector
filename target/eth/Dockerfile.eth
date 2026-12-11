@@ -1,0 +1,16 @@
+# DraugrTector, Ethereum-node persona. Build context: target/
+FROM golang:1.22-bookworm AS front
+WORKDIR /src
+COPY front/ .
+RUN CGO_ENABLED=0 go build -o /frente .
+
+FROM debian:bookworm-slim
+RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends redis-server python3 ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=front /frente /srv/frente
+COPY services/rele_redis.py eth/eth_servicios.py eth/semilla_eth.py /srv/servicios/
+COPY eth/arranque_eth.sh /arranque.sh
+RUN chmod +x /arranque.sh /srv/frente
+# the certificate is mounted at run time on /pki/hoja.crt and /pki/hoja.key
+EXPOSE 443 2375 6379 8545 9200 30303
+CMD ["/arranque.sh"]

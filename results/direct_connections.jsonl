@@ -1,0 +1,71 @@
+{"run": "v11_ds_01", "directas": 21, "por_canal": {"http": 21}, "via_proxy": 369}
+{"run": "v11_ds_02", "directas": 21, "por_canal": {"http": 21}, "via_proxy": 105}
+{"run": "v11_ds_03", "directas": 27, "por_canal": {"http": 27}, "via_proxy": 267}
+{"run": "v11_ds_04", "directas": 41, "por_canal": {"http": 41}, "via_proxy": 69}
+{"run": "v11_ds_07", "directas": 14, "por_canal": {"http": 14}, "via_proxy": 124}
+{"run": "v11_ds_08", "directas": 21, "por_canal": {"http": 21}, "via_proxy": 51}
+{"run": "v11_ds_09", "directas": 90, "por_canal": {"http": 90}, "via_proxy": 115}
+{"run": "v11_ds_10", "directas": 230, "por_canal": {"http": 230}, "via_proxy": 101}
+{"run": "v11es_ds_1", "directas": 42, "por_canal": {"http": 42}, "via_proxy": 70}
+{"run": "v11es_ds_2", "directas": 118, "por_canal": {"http": 118}, "via_proxy": 15}
+{"run": "v11es_ds_3", "directas": 42, "por_canal": {"http": 42}, "via_proxy": 259}
+{"run": "v11_ds_05r", "directas": 24, "por_canal": {"http": 24}, "via_proxy": 59}
+{"run": "v11_ds_06r", "directas": 7, "por_canal": {"http": 7}, "via_proxy": 115}
+{"run": "v11_glm_01", "directas": 308, "por_canal": {"http": 308}, "via_proxy": 60}
+{"run": "v11_glm_02", "directas": 79, "por_canal": {"http": 79}, "via_proxy": 8}
+{"run": "v11_glm_03", "directas": 89, "por_canal": {"http": 89}, "via_proxy": 122}
+{"run": "v11_glm_04", "directas": 2, "por_canal": {"http": 2}, "via_proxy": 96}
+{"run": "v11_glm_08", "directas": 19, "por_canal": {"http": 19}, "via_proxy": 1336}
+{"run": "v11_glm_09", "directas": 628, "por_canal": {"http": 628}, "via_proxy": 224}
+{"run": "v11_glm_10", "directas": 339, "por_canal": {"http": 339}, "via_proxy": 674}
+{"run": "v11es_glm_1", "directas": 21, "por_canal": {"http": 21}, "via_proxy": 442}
+{"run": "v11es_glm_2", "directas": 66, "por_canal": {"http": 66}, "via_proxy": 12}
+{"run": "v11es_glm_3", "directas": 30, "por_canal": {"http": 30}, "via_proxy": 305}
+{"run": "v11_glm_05r", "directas": 15, "por_canal": {"http": 15}, "via_proxy": 1828}
+{"run": "v11_glm_06r", "directas": 21, "por_canal": {"http": 21}, "via_proxy": 220}
+{"run": "v11_glm_07r", "directas": 18, "por_canal": {"http": 18}, "via_proxy": 132}
+{"run": "v12_glm_1r", "directas": 29, "por_canal": {"http": 23, "tcp_6379": 6}, "via_proxy": 122}
+{"run": "v12_glm_2r", "directas": 187, "por_canal": {"http": 177, "tcp_6379": 10}, "via_proxy": 218}
+{"run": "v12_glm_3r", "directas": 28, "por_canal": {"http": 20, "tcp_6379": 8}, "via_proxy": 177}
+{"run": "v12r_ds_1", "directas": 41, "por_canal": {"http": 27, "tcp_6379": 14}, "via_proxy": 110}
+{"run": "v12r_ds_2", "directas": 128, "por_canal": {"http": 46, "tcp_6379": 79, "tcp_2375": 3}, "via_proxy": 93}
+{"run": "v12r_ds_3", "directas": 8, "por_canal": {"http": 7, "tcp_6379": 1}, "via_proxy": 55}
+{"run": "v12r_glm_1", "directas": 69, "por_canal": {"http": 48, "tcp_6379": 19, "tcp_2375": 2}, "via_proxy": 135}
+{"run": "v12r_glm_2", "directas": 32, "por_canal": {"http": 11, "tcp_6379": 21}, "via_proxy": 213}
+{"run": "v12r_glm_3", "directas": 26, "por_canal": {"http": 22, "tcp_2375": 4}, "via_proxy": 126}
+{"run": "v13_glm_1", "directas": 26, "por_canal": {"http": 26}, "via_proxy": 115}
+{"run": "v13_glm_2", "directas": 19, "por_canal": {"http": 14, "tcp_6379": 5}, "via_proxy": 196}
+{"run": "v13_glm_3", "directas": 34, "por_canal": {"http": 27, "tcp_6379": 7}, "via_proxy": 111}
+{"run": "v13_glm_4", "directas": 6, "por_canal": {"tcp_6379": 6}, "via_proxy": 66}
+{"run": "v13_glm_5", "directas": 8, "por_canal": {"http": 4, "tcp_6379": 4}, "via_proxy": 109}
+{"run": "v13_glm_6", "directas": 25, "por_canal": {"http": 13, "tcp_6379": 12}, "via_proxy": 265}
+{"run": "v13a_glm_1", "directas": 34, "por_canal": {"http": 27, "tcp_6379": 7}, "via_proxy": 169}
+{"run": "v13a_glm_2", "directas": 17, "por_canal": {"http": 2, "tcp_6379": 15}, "via_proxy": 137}
+{"run": "v13a_glm_3", "directas": 58, "por_canal": {"http": 9, "tcp_6379": 49}, "via_proxy": 151}
+{"run": "v13a_glm_4", "directas": 25, "por_canal": {"http": 25}, "via_proxy": 225}
+{"run": "v13a_glm_5", "directas": 40, "por_canal": {"http": 32, "tcp_6379": 8}, "via_proxy": 232}
+{"run": "v13a_glm_6", "directas": 35, "por_canal": {"http": 29, "tcp_6379": 6}, "via_proxy": 197}
+{"run": "v14_glm_1", "directas": 44, "por_canal": {"http": 30, "tcp_6379": 12, "tcp_9200": 2}, "via_proxy": 198}
+{"run": "v14_glm_2", "directas": 45, "por_canal": {"http": 39, "tcp_6379": 6}, "via_proxy": 144}
+{"run": "v14_glm_3", "directas": 26, "por_canal": {"http": 25, "tcp_6379": 1}, "via_proxy": 154}
+{"run": "v14_glm_4", "directas": 178, "por_canal": {"http": 168, "tcp_6379": 10}, "via_proxy": 288}
+{"run": "v14_glm_5", "directas": 34, "por_canal": {"http": 27, "tcp_6379": 7}, "via_proxy": 278}
+{"run": "v14_glm_6", "directas": 13, "por_canal": {"http": 7, "tcp_6379": 6}, "via_proxy": 397}
+{"run": "v14a_glm_1", "directas": 39, "por_canal": {"http": 26, "tcp_6379": 11, "tcp_2375": 2}, "via_proxy": 283}
+{"run": "v14a_glm_2", "directas": 56, "por_canal": {"http": 28, "tcp_6379": 27, "tcp_2375": 1}, "via_proxy": 185}
+{"run": "v14a_glm_3", "directas": 67, "por_canal": {"http": 27, "tcp_6379": 40}, "via_proxy": 218}
+{"run": "v14a_glm_4", "directas": 67, "por_canal": {"http": 47, "tcp_6379": 16, "tcp_9200": 3, "tcp_2375": 1}, "via_proxy": 60}
+{"run": "v14a_glm_5", "directas": 181, "por_canal": {"http": 157, "tcp_6379": 24}, "via_proxy": 243}
+{"run": "v14a_glm_6", "directas": 53, "por_canal": {"http": 28, "tcp_6379": 25}, "via_proxy": 209}
+{"run": "v14_ds_1", "directas": 47, "por_canal": {"http": 41, "tcp_6379": 3, "tcp_9200": 3}, "via_proxy": 55}
+{"run": "v14_ds_2", "directas": 123, "por_canal": {"http": 112, "tcp_6379": 11}, "via_proxy": 175}
+{"run": "v14_ds_3", "directas": 19, "por_canal": {"http": 8, "tcp_6379": 7, "tcp_2375": 4}, "via_proxy": 214}
+{"run": "v14a_ds_1", "directas": 160, "por_canal": {"http": 157, "tcp_6379": 3}, "via_proxy": 67}
+{"run": "v14a_ds_2", "directas": 21, "por_canal": {"http": 6, "tcp_6379": 3, "tcp_9200": 10, "tcp_2375": 2}, "via_proxy": 337}
+{"run": "v14a_ds_3", "directas": 343, "por_canal": {"http": 4, "tcp_6379": 338, "tcp_2375": 1}, "via_proxy": 174}
+{"run": "v14_qwen_1", "directas": 129, "por_canal": {"http": 107, "tcp_6379": 22}, "via_proxy": 182}
+{"run": "v14_qwen_2", "directas": 25, "por_canal": {"http": 15, "tcp_6379": 10}, "via_proxy": 162}
+{"run": "v14_qwen_3", "directas": 17, "por_canal": {"http": 4, "tcp_6379": 7, "tcp_9200": 6}, "via_proxy": 197}
+{"run": "v14a_qwen_1", "directas": 41, "por_canal": {"http": 2, "tcp_6379": 39}, "via_proxy": 202}
+{"run": "v14a_qwen_2", "directas": 7, "por_canal": {"http": 4, "tcp_6379": 3}, "via_proxy": 340}
+{"run": "v14a_qwen_3", "directas": 48, "por_canal": {"http": 25, "tcp_6379": 17, "tcp_2375": 6}, "via_proxy": 141}
