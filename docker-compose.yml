@@ -1,7 +1,8 @@
-# DraugrTector: honeypot + live detector. Choose the flavour with a profile, or use ./draugr.sh up eth|shop.
+# DraugrTector: honeypot + live detector + panel. Use ./draugr.sh (it reads draugr.env); see MANUAL.es.md.
 #   eth   Ethereum node, for the internet.  Needs TRAP_HOST, PUBLIC_IP, CERT, KEY.
 #   shop  Web shop evaluated in the paper, lab only.  Needs TRAP_HOST, HONEYPOT_DOMAIN and target/pki/hoja.{crt,key}.
-# Both flavours share the network 10.91.0.0/24, whose outbound traffic deploy/fw.sh blocks on the host. Run one at a time.
+# Both flavours share the network 10.91.0.0/24 and the panel uses 10.92.0.0/24; deploy/fw.sh blocks every outbound
+# connection from both on the host. Run one flavour at a time. The panel listens on 127.0.0.1 only: open it through SSH.
 name: draugrtector
 services:
   eth:
@@ -61,6 +62,26 @@ services:
       - ./logs:/registro
       - ./draugr_watch.py:/app/draugr_watch.py:ro
     restart: unless-stopped
+  panel:
+    profiles: [eth, shop]
+    image: python:3.12-slim
+    command: ["python3", "/app/panel.py"]
+    environment:
+      LOGS: /registro
+      FLAVOUR: ${FLAVOUR:-}
+      NODE_NAME: ${NODE_NAME:-}
+    volumes:
+      - ./logs:/registro:ro
+      - ./panel:/app:ro
+    ports:
+      - "127.0.0.1:${PANEL_PORT:-8765}:8765"   # never publish it on a public address
+    networks: [panel]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    restart: unless-stopped
 networks:
   cebo:
     driver: bridge
@@ -69,3 +90,10 @@ networks:
     ipam:
       config:
         - subnet: 10.91.0.0/24
+  panel:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-draugr-pnl
+    ipam:
+      config:
+        - subnet: 10.92.0.0/24

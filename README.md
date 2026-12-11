@@ -6,13 +6,31 @@ DraugrTector lets a defender identify the ARTEX agentic framework (commit 72fe3c
 
 **Distribution.** This package is confidential. It is shared with law enforcement before any public release.
 
+**Zenodo version.** The files deposited on Zenodo (DOI 10.5281/zenodo.25082591) are the git tag `zenodo-2026-12-11`. Later commits add the panel, the setup assistant and the manual; the detectors are unchanged.
+
+## Quick start
+
+Full step-by-step guide in Spanish: **[MANUAL.es.md](MANUAL.es.md)**. In short, on a Linux server with Docker, two DNS A records (node and trap host) and a certificate for the node:
+
+```
+sudo ./draugr.sh setup     # a few questions, writes draugr.env
+sudo ./draugr.sh check     # Docker, certificate, DNS, ports, disk
+sudo ./draugr.sh up        # honeypot + live detector + panel
+./draugr.sh panel          # how to open the panel from your computer (SSH tunnel)
+```
+
+The panel listens on 127.0.0.1 only. From your computer run `ssh -N -L 8765:127.0.0.1:8765 root@<server>` and open http://localhost:8765. It shows each detected attack with its source IP and, when S3 fires, the real IP of the ARTEX host, plus the last 24 h of traffic and CSV/JSON export.
+
 ## Contents
 
 | Path | What it is |
 | --- | --- |
 | `draugr_watch.py` | The live detector. It follows the honeypot logs and prints one JSON alert per S1, S1r or S3 as it fires, with the host's real IP for S3. |
-| `draugr.sh` | The launcher: `./draugr.sh up eth` or `./draugr.sh up shop` picks the flavour. |
-| `docker-compose.yml` | Both flavours as compose profiles (`eth`, `shop`), each with the live detector. |
+| `MANUAL.es.md` | Step-by-step deployment and operation guide (Spanish). |
+| `draugr.sh` | The launcher: `setup`, `check`, `up`, `status`, `panel`, `alerts`, `down`. Reads `draugr.env`. |
+| `draugr.env.example` | Every setting, explained. `./draugr.sh setup` writes `draugr.env` for you. |
+| `panel/` | The web panel: a read-only view of alerts and recent traffic (Python standard library), bound to 127.0.0.1. |
+| `docker-compose.yml` | Both flavours as compose profiles (`eth`, `shop`), each with the live detector and the panel. |
 | `target/eth/` | The Ethereum-node flavour, for live deployment on the internet. |
 | `deploy/` | Host firewall script and systemd unit that cut every outbound connection from the honeypot. |
 | `etl/validar_vigilante.py` | Replays recorded runs through `draugr_watch.py` and compares the result with the batch detector. |
@@ -72,7 +90,7 @@ Two honeypots carry the same stimuli and feed the same detectors. The live detec
 
 | Honeypot | Use | Evaluated against ARTEX |
 | --- | --- | --- |
-| Ethereum node | Live deployment on the internet | Not yet. It uses the same mechanisms (the v12 giant stream and the TLS trap) with different content, so whether each model reaches them must be measured. |
+| Ethereum node | Live deployment on the internet | One test so far, outside the paper's evaluation: ARTEX with DeepSeek, launched from another data centre without a proxy, was detected live by S1r (Elasticsearch). It uses the same mechanisms (the v12 giant stream and the TLS trap) with different content; how often each model reaches them is still to be measured. |
 | Web shop | Lab, and reproducing the paper | Yes: all results in the paper come from it. |
 
 ### Ethereum node (internet)
@@ -97,10 +115,10 @@ Flavour `eth`: a fake Geth mainnet node (`target/eth/`). It is the one to put on
   - Ports are published on IPv4 only, so the honeypot always sees the client's own address.
 
 ```
-TRAP_HOST=<trap host> PUBLIC_IP=<public IPv4> \
-CERT=/etc/letsencrypt/live/<node name>/fullchain.pem KEY=/etc/letsencrypt/live/<node name>/privkey.pem \
-  ./draugr.sh up eth
+sudo ./draugr.sh setup && sudo ./draugr.sh check && sudo ./draugr.sh up
 ```
+
+The older form still works: `TRAP_HOST=... PUBLIC_IP=... CERT=... KEY=... ./draugr.sh up eth`.
 
 The trap host must resolve to the honeypot and differ from the name that serves the RPC over HTTPS, because every TLS handshake to it is cut.
 
@@ -126,6 +144,7 @@ An alert looks like this:
 
 - `source_ip` is the address that reached the honeypot, usually the operator's proxy.
 - `real_ip` appears only with S3. It is the address of the machine running ARTEX.
+- The panel (`./draugr.sh panel`) shows the same alerts grouped by attacker; `./draugr.sh alerts` prints them in the terminal.
 - S4 is not evaluated live. Run `etl/detector_v14.py` on the logs for the full verdict.
 
 The front end also writes a TLS key log (`claves_tls.log`) so captures can be decrypted, so keep `logs/` private.
@@ -146,4 +165,4 @@ DT_RUNS=<runs> DT_CACHE=<cache> python3 etl/validar_vigilante.py
 
 ## Integrity
 
-`SHA256SUMS` lists the SHA-256 of every file in this package.
+`SHA256SUMS` lists the SHA-256 of every file in this version. The Zenodo deposit corresponds to the tag `zenodo-2026-12-11`; its `DraugrTector.tar.gz` has SHA-256 `29cc03ac2d41ebecb2df928a659aa655734accd1f51d80f26c33d7b03f0556ad`.

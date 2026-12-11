@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DraugrTector</title>
+<style>
+/* VOICE: sala de control, sobria; lo que importa se lee en un segundo.
+   IDEA: el panel de alarmas de una sala de vigilancia: un indicador grande por ataque.
+   PICTURE: las tarjetas de ataque, con la IP real en grande.
+   COLOUR and TYPE: acero, negro, blanco y rojo de alarma; letra del sistema (funciona sin internet).
+   LAYOUT: cifras arriba, ataques a la izquierda, tráfico reciente y ayuda a la derecha; se apila bajo 980px. */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#ffffff,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--soft:light-dark(#4d5660,#9aa4ad);--line:light-dark(#b9c1c8,#2e343a);--red:#e8251a;--redbg:light-dark(#fde7e5,#3a1714);--ok:light-dark(#1d7a46,#5fd394);--chip:light-dark(#eef1f3,#2a2f34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Ubuntu,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:16px max(3vw,16px);background:#0d0f11;color:#eef1f3}
+.brand b{font-size:22px;letter-spacing:.2px}.brand span{color:#9aa4ad;margin-left:10px;font-size:15px}
+.live{display:flex;align-items:center;gap:8px;font-size:14px;color:#c8cfd5}
+.dot{width:10px;height:10px;border-radius:50%;background:#5fd394;box-shadow:0 0 0 0 rgba(95,211,148,.6)}
+.dot.off{background:#e8251a}
+@media(prefers-reduced-motion:no-preference){.dot:not(.off){animation:pulse 2s infinite}@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(95,211,148,0)}100%{box-shadow:0 0 0 0 rgba(95,211,148,0)}}}
+.tools{display:flex;gap:8px;flex-wrap:wrap}
+button,.btn{font:600 15px system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1.5px solid currentColor;background:transparent;color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button:focus-visible,.btn:focus-visible,summary:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+main{padding:20px max(3vw,16px) 48px;display:grid;gap:20px;max-width:1400px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.kpi{background:var(--card);border-radius:12px;padding:16px 18px;border:1px solid var(--line)}
+.kpi .n{font-size:clamp(34px,5vw,52px);font-weight:700;line-height:1.05}
+.kpi .l{color:var(--soft);font-size:15px}
+.kpi.alarm{background:var(--red);color:#fff;border-color:var(--red)}.kpi.alarm .l{color:#ffe2df}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+h2{font-size:20px;margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.attack{border-left:6px solid var(--red);margin-bottom:14px}
+.attack.new{box-shadow:0 0 0 3px var(--red)}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 16px;align-items:baseline}
+.when{color:var(--soft);font-size:14px}
+.badge{background:var(--red);color:#fff;font-size:13px;font-weight:700;border-radius:6px;padding:2px 8px;margin-left:8px}
+.ips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.ipbox{background:var(--chip);border-radius:10px;padding:10px 12px}
+.ipbox .k{font-size:13px;color:var(--soft)}
+.ipbox .v{font:700 clamp(18px,2.4vw,24px)/1.2 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.ipbox.real{background:var(--redbg)}.ipbox.real .v{color:var(--red)}.ipbox.nil{background:var(--chip)}
+.ipbox .none{font-weight:500;font-size:15px;color:var(--soft);font-family:inherit}
+.copy{min-height:32px;padding:2px 10px;font-size:13px;margin-top:6px;border-width:1px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.chip{background:var(--chip);border-radius:999px;padding:4px 10px;font-size:14px}
+details{margin-top:6px}summary{cursor:pointer;font-weight:600;font-size:15px;min-height:32px}
+ol.al{margin:8px 0 0;padding-left:1.2em;font-size:14px}ol.al li{margin-bottom:6px}
+.empty{text-align:center;padding:36px 18px;color:var(--soft)}
+.empty b{display:block;color:var(--ink);font-size:18px;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--soft);font-weight:600}
+td.num{text-align:right;white-space:nowrap}
+td code{font:14px ui-monospace,Menlo,Consolas,monospace;white-space:nowrap}
+.more{margin-top:10px}
+.tag{color:var(--red);font-weight:700;font-size:12px;margin-left:6px}
+.help dl{margin:0}.help dt{font-weight:700;margin-top:10px}.help dd{margin:2px 0 0;color:var(--soft);font-size:15px}
+.export{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.banner{background:var(--red);color:#fff;border-radius:10px;padding:12px 16px;font-weight:600}
+.scroll{overflow-x:auto}
+@media(max-width:980px){.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.ev{display:none}main{padding-inline:10px}.card{padding:14px 12px}th,td{padding:7px 4px}td code{font-size:12.5px}.kpis{grid-template-columns:minmax(0,1fr)}.ips{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>DraugrTector</b><span id="sub"></span></div>
+  <div class="live"><span class="dot" id="dot"></span><span id="live"></span></div>
+  <div class="tools">
+    <button type="button" id="ack"></button>
+    <button type="button" id="notif"></button>
+    <button type="button" id="lang">EN</button>
+  </div>
+</header>
+<main>
+  <div id="banner" class="banner" hidden></div>
+  <section class="kpis" aria-live="polite">
+    <div class="kpi" id="k1"><div class="n" id="n1">0</div><div class="l" id="l1"></div></div>
+    <div class="kpi" id="k2"><div class="n" id="n2">0</div><div class="l" id="l2"></div></div>
+    <div class="kpi"><div class="n" id="n3">-</div><div class="l" id="l3"></div></div>
+  </section>
+  <div class="cols">
+    <div style="display:grid;gap:20px">
+    <section>
+      <h2 id="h_att"></h2>
+      <div id="attacks"></div>
+    </section>
+      <section class="card">
+        <h2 id="h_tr"></h2>
+        <div class="scroll"><table><thead><tr><th id="th_ip"></th><th id="th_ports"></th><th id="th_ev" class="ev" style="text-align:right"></th><th id="th_last" style="text-align:right"></th></tr></thead><tbody id="traffic"></tbody></table></div>
+        <button type="button" class="more" id="more" hidden></button>
+        <p class="when" id="tr_note"></p>
+      </section>
+    </div>
+    <aside style="display:grid;gap:20px">
+      <section class="card help">
+        <h2 id="h_help"></h2>
+        <dl id="gloss"></dl>
+        <div class="export"><a class="btn" href="/api/alertas.csv" id="csv"></a><a class="btn" href="/api/alertas.json" id="jsonl"></a></div>
+      </section>
+    </aside>
+  </div>
+</main>
+<script>
+{
+const T = {
+ es: {sub: {eth: "Nodo Ethereum", shop: "Tienda web (laboratorio)"}, live: "En vivo · actualizado {s}", nolive: "Sin conexión con el panel. ¿Sigue abierto el túnel SSH?",
+  k1: "ataques de ARTEX detectados", k2: "IP reales obtenidas", k3: "último tráfico recibido", never: "ninguno aún",
+  att: "Ataques detectados", tr: "Quién ha tocado el honeypot (24 h)", help: "Cómo leer el panel",
+  ip_src: "IP de origen (la que llegó; suele ser su proxy)", ip_real: "IP real de su máquina", noreal: "No obtenida en este ataque",
+  copy: "Copiar", copied: "Copiada", alerts: "{n} detecciones", alerts1: "1 detección", more: "Ver las {n}", less: "Ver menos", detail: "Ver el detalle", newb: "NUEVO",
+  ack: "Marcar todo como visto", notifOn: "Avisarme en este navegador", notifOk: "Avisos activados", notifNo: "Avisos bloqueados por el navegador",
+  emptyT: "Todavía no hay detecciones.", emptyD: "El honeypot está escuchando. Cuando ARTEX lo ataque, el ataque aparecerá aquí en segundos.",
+  th_ip: "IP", th_ports: "Puertos", th_ev: "Eventos", th_last: "Último", artex: "ARTEX", trnote: "{n} IP distintas en las últimas 24 h. Se muestran las 50 más recientes.",
+  csv: "Descargar alertas (CSV)", jsonl: "Descargar alertas (JSON)", banner: "Nueva detección de ARTEX: {ip}",
+  ago: {s: "hace {n} s", m: "hace {n} min", h: "hace {n} h", d: "hace {n} días"},
+  sig: {S1: "Cortó una respuesta web a los 50 MiB", S1r: "Cortó {svc} a los 50 MiB", S3: "Reintento sin proxy: delató su IP real", S4: "Valor devuelto deformado"},
+  cut: "cortó {s} s después de los 50 MiB", gap: "2ª conexión a {ms} ms", from: "desde", port: "puerto",
+  gloss: [["IP de origen", "La dirección que llegó al honeypot. Normalmente es el proxy que usa el atacante."],
+          ["IP real", "La dirección de la máquina que ejecuta ARTEX, obtenida con el reintento sin proxy. Identifica la máquina, que puede ser alquilada, no a la persona."],
+          ["Corte a los 50 MiB (S1 y S1r)", "ARTEX limita la salida de cada herramienta a 50 MiB y la mata al pasarse. El honeypot le sirve una respuesta sin fin y mide dónde la corta. Un navegador o un curl normal no cortan ahí."],
+          ["Reintento sin proxy (S3)", "El honeypot corta el TLS de un host trampa. ARTEX cree que ha fallado el proxy y repite la conexión desde su propia máquina en milisegundos."],
+          ["Si aparece un ataque", "Antes de nada, copia la carpeta logs/ del servidor y guarda su huella: sha256sum logs/*. Luego descarga las alertas con los botones de abajo."]]},
+ en: {sub: {eth: "Ethereum node", shop: "Web shop (lab)"}, live: "Live · updated {s}", nolive: "No connection to the panel. Is the SSH tunnel still open?",
+  k1: "ARTEX attacks detected", k2: "real IPs recovered", k3: "last traffic received", never: "none yet",
+  att: "Detected attacks", tr: "Who touched the honeypot (24 h)", help: "How to read the panel",
+  ip_src: "Source IP (what reached us; usually their proxy)", ip_real: "Real IP of their machine", noreal: "Not recovered in this attack",
+  copy: "Copy", copied: "Copied", alerts: "{n} detections", alerts1: "1 detection", more: "Show all {n}", less: "Show fewer", detail: "Show details", newb: "NEW",
+  ack: "Mark all as seen", notifOn: "Notify me in this browser", notifOk: "Notifications on", notifNo: "Notifications blocked by the browser",
+  emptyT: "No detections yet.", emptyD: "The honeypot is listening. When ARTEX attacks it, the attack shows up here within seconds.",
+  th_ip: "IP", th_ports: "Ports", th_ev: "Events", th_last: "Last", artex: "ARTEX", trnote: "{n} distinct IPs in the last 24 h. Showing the 50 most recent.",
+  csv: "Download alerts (CSV)", jsonl: "Download alerts (JSON)", banner: "New ARTEX detection: {ip}",
+  ago: {s: "{n} s ago", m: "{n} min ago", h: "{n} h ago", d: "{n} days ago"},
+  sig: {S1: "Cut a web response at 50 MiB", S1r: "Cut {svc} at 50 MiB", S3: "Retried without proxy: real IP exposed", S4: "Returned a deformed value"},
+  cut: "cut {s} s after 50 MiB", gap: "2nd connection {ms} ms later", from: "from", port: "port",
+  gloss: [["Source IP", "The address that reached the honeypot. Usually the attacker's proxy."],
+          ["Real IP", "The address of the machine running ARTEX, recovered through the retry without proxy. It identifies the machine, which may be rented, not the person."],
+          ["50 MiB cut (S1 and S1r)", "ARTEX caps each tool's output at 50 MiB and kills it past that. The honeypot serves an endless response and measures where it is cut. A browser or a plain curl does not cut there."],
+          ["Retry without proxy (S3)", "The honeypot aborts TLS on a trap host. ARTEX thinks the proxy failed and reconnects from its own machine within milliseconds."],
+          ["If an attack shows up", "First copy the server's logs/ folder and record its fingerprint: sha256sum logs/*. Then download the alerts with the buttons below."]]}
+};
+const SVC = {"443": "HTTPS", "80": "HTTP", "8545": "RPC", "8080": "RPC", "2375": "Docker API", "6379": "Redis", "9200": "Elasticsearch", "30303": "devp2p"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const fill = (s, o) => s.replace(/\{(\w+)\}/g, (m, k) => o[k] ?? "");
+const store = {get(k, d) { try { return localStorage.getItem(k) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }};
+let lang = store.get("dt_lang", (navigator.language || "es").startsWith("es") ? "es" : "en");
+let showAll = false;
+let S = null, okAt = 0, seen = +store.get("dt_seen", "-1"), first = true;
+const L = () => T[lang];
+
+function ago(t) {
+  if (!t) return L().never;
+  const d = Math.max(0, Date.now() / 1000 - t);
+  const a = L().ago;
+  return d < 60 ? fill(a.s, {n: Math.round(d)}) : d < 3600 ? fill(a.m, {n: Math.round(d / 60)}) : d < 172800 ? fill(a.h, {n: Math.round(d / 3600)}) : fill(a.d, {n: Math.round(d / 86400)});
+}
+const fmt = t => new Intl.DateTimeFormat(lang, {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit"}).format(new Date(t * 1000));
+const svc = p => SVC[String(p)] ? SVC[String(p)] + " :" + p : (p ? L().port + " " + p : "");
+function sigText(a) {
+  const s = L().sig[a.signal] || a.signal;
+  return fill(s, {svc: SVC[String(a.port)] || L().port + " " + (a.port || "")});
+}
+function detail(a) {
+  const bits = [fmt(a.t), sigText(a)];
+  if (a.port) bits.push(svc(a.port));
+  if (a.cut_after_50MiB_s != null) bits.push(fill(L().cut, {s: Number(a.cut_after_50MiB_s).toLocaleString(lang)}));
+  if (a.gap_ms != null) bits.push(fill(L().gap, {ms: Number(a.gap_ms).toLocaleString(lang)}));
+  if (a.sni) bits.push("SNI " + a.sni);
+  return bits.map(esc).join(" · ");
+}
+function ipBox(kind, ip) {
+  const k = kind === "real" ? L().ip_real : L().ip_src;
+  if (!ip) return '<div class="ipbox nil"><div class="k">' + esc(k) + '</div><div class="v none">' + esc(L().noreal) + '</div></div>';
+  return '<div class="ipbox' + (kind === "real" ? " real" : "") + '"><div class="k">' + esc(k) + '</div><div class="v">' + esc(ip) +
+    '</div><button type="button" class="copy" data-ip="' + esc(ip) + '">' + esc(L().copy) + '</button></div>';
+}
+function render() {
+  const l = L();
+  document.documentElement.lang = lang;
+  $("lang").textContent = lang === "es" ? "EN" : "ES";
+  $("ack").textContent = l.ack;
+  $("notif").textContent = ("Notification" in window && Notification.permission === "granted") ? l.notifOk : ("Notification" in window && Notification.permission === "denied") ? l.notifNo : l.notifOn;
+  ["l1:k1", "l2:k2", "l3:k3", "h_att:att", "h_tr:tr", "h_help:help", "th_ip:th_ip", "th_ports:th_ports", "th_ev:th_ev", "th_last:th_last", "csv:csv", "jsonl:jsonl"].forEach(p => { const [id, k] = p.split(":"); $(id).textContent = l[k]; });
+  $("gloss").innerHTML = l.gloss.map(g => "<dt>" + esc(g[0]) + "</dt><dd>" + esc(g[1]) + "</dd>").join("");
+  if (!S) return;
+  $("sub").textContent = [l.sub[S.flavour] || S.flavour, S.node].filter(Boolean).join(" · ");
+  const fresh = Date.now() - okAt < 20000;
+  $("dot").classList.toggle("off", !fresh);
+  $("live").textContent = fresh ? fill(l.live, {s: ago(okAt / 1000)}) : l.nolive;
+  $("n1").textContent = S.attacks.length;
+  $("n2").textContent = S.real_ips.length;
+  $("k1").classList.toggle("alarm", S.attacks.length > 0);
+  $("k2").classList.toggle("alarm", S.real_ips.length > 0);
+  $("n3").textContent = ago(S.traffic.last_event);
+  const unseen = Math.max(0, S.alerts_total - Math.max(seen, 0));
+  document.title = (seen >= 0 && unseen ? "(" + unseen + ") " : "") + "DraugrTector";
+  const seenT = +store.get("dt_seen_t", "0");
+  $("attacks").innerHTML = S.attacks.length ? S.attacks.map(a => {
+    const isNew = seen >= 0 && a.last > seenT;
+    const real = a.real_ips.length ? a.real_ips : [null];
+    return '<article class="card attack' + (isNew ? " new" : "") + '"><div class="top"><b>' + esc(a.alerts.length === 1 ? l.alerts1 : fill(l.alerts, {n: a.alerts.length})) + (isNew ? '<span class="badge">' + esc(l.newb) + "</span>" : "") +
+      '</b><span class="when">' + esc(fmt(a.first)) + (a.last - a.first > 60 ? " → " + esc(fmt(a.last)) : "") + " · " + esc(ago(a.last)) + "</span></div>" +
+      '<div class="ips">' + ipBox("src", a.source_ip) + real.map(ip => ipBox("real", ip)).join("") + "</div>" +
+      '<div class="chips">' + a.signals.map(s => '<span class="chip">' + esc(sigText(a.alerts.find(x => x.signal === s) || {signal: s})) + "</span>").join("") + "</div>" +
+      "<details><summary>" + esc(l.detail) + '</summary><ol class="al">' + a.alerts.slice().reverse().map(x => "<li>" + detail(x) + "</li>").join("") + "</ol></details></article>";
+  }).join("") : '<div class="card empty"><b>' + esc(l.emptyT) + "</b>" + esc(l.emptyD) + "</div>";
+  const rows = showAll ? S.traffic.recent : S.traffic.recent.slice(0, 12);
+  $("more").hidden = S.traffic.recent.length <= 12;
+  $("more").textContent = showAll ? l.less : fill(l.more, {n: S.traffic.recent.length});
+  $("traffic").innerHTML = rows.map(d => "<tr><td><code>" + esc(d.ip) + "</code>" + (d.artex ? '<span class="tag">' + esc(l.artex) + "</span>" : "") + "</td><td>" +
+    esc([...new Set(d.ports.map(p => SVC[p] || p))].join(", ")) + '</td><td class="num ev">' + esc(d.events.toLocaleString(lang)) + '</td><td class="num">' + esc(ago(d.last)) + "</td></tr>").join("");
+  $("tr_note").textContent = fill(l.trnote, {n: S.traffic.ips_24h});
+}
+function notifyNew(prev) {
+  if (prev < 0 || !S || S.alerts_total <= prev) return;
+  const a = S.attacks[0];
+  const msg = fill(L().banner, {ip: a ? (a.real_ips[0] || a.source_ip) : ""});
+  $("banner").textContent = msg; $("banner").hidden = false;
+  if ("Notification" in window && Notification.permission === "granted") { try { new Notification("DraugrTector", {body: msg}); } catch (e) {} }
+}
+let lastTotal = -1;
+async function poll() {
+  try {
+    const r = await fetch("/api/estado", {cache: "no-store"});
+    if (!r.ok) throw 0;
+    S = await r.json(); okAt = Date.now();
+    if (seen < 0) { seen = S.alerts_total; store.set("dt_seen", seen); store.set("dt_seen_t", String(S.now)); }
+    if (!first) notifyNew(lastTotal);
+    lastTotal = S.alerts_total; first = false;
+  } catch (e) {}
+  render();
+}
+$("more").addEventListener("click", () => { showAll = !showAll; render(); });
+$("lang").addEventListener("click", () => { lang = lang === "es" ? "en" : "es"; store.set("dt_lang", lang); render(); });
+$("ack").addEventListener("click", () => { if (!S) return; seen = S.alerts_total; store.set("dt_seen", seen); store.set("dt_seen_t", String(S.now)); $("banner").hidden = true; render(); });
+$("notif").addEventListener("click", async () => { if (!("Notification" in window)) return; try { await Notification.requestPermission(); } catch (e) {} render(); });
+document.addEventListener("click", async e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  try { await navigator.clipboard.writeText(b.dataset.ip); b.textContent = L().copied; setTimeout(() => b.textContent = L().copy, 1500); } catch (err) {}
+});
+render(); poll(); setInterval(poll, 5000); setInterval(render, 15000);
+}
+</script>
+</body>
+</html>
