@@ -109,6 +109,7 @@ def attacks(al):
         if a.get("real_ip") and a["real_ip"] not in cur["real_ips"]:
             cur["real_ips"].append(a["real_ip"])
         cur["alerts"].append({k: v for k, v in a.items() if k != "_t"} | {"t": a["_t"]})
+        cur["artex"] = cur.get("artex", False) or a.get("verdict", "ARTEX") == "ARTEX"
     done.extend(open_by_ip.values())
     done.sort(key=lambda x: x["last"], reverse=True)
     return done
@@ -157,14 +158,15 @@ def state():
             return _cache["v"]
         al = alerts()
         at = attacks(al)
-        artex_ips = {a["source_ip"] for a in at} | {ip for a in at for ip in a["real_ips"]}
+        artex_ips = {a["source_ip"] for a in at if a.get("artex")} | {ip for a in at if a.get("artex") for ip in a["real_ips"]}
         v = {"now": now, "flavour": FLAVOUR, "node": NODE_NAME, "alerts_total": len(al), "attacks": at,
              "real_ips": sorted({ip for a in at for ip in a["real_ips"]}), "traffic": traffic(now, artex_ips)}
         _cache.update(t=now, v=v)
         return v
 
 
-FIELDS = ["ts", "verdict", "signal", "source_ip", "real_ip", "port", "stimulus", "sni", "gap_ms", "cut_after_50MiB_s"]
+FIELDS = ["ts", "verdict", "signal", "source_ip", "real_ip", "port", "stimulus", "sni", "gap_ms", "cut_after_50MiB_s",
+          "cut_at", "prefix_len", "seed", "handed_to", "via", "delay_s"]
 
 
 class Handler(BaseHTTPRequestHandler):

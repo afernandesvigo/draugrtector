@@ -59,9 +59,18 @@ Each detector file builds on the one before it, and every earlier file is kept u
 | S2 (report only) | At least 2 connections from one origin cut mid-response at the same moment, and the origin keeps requesting. | norma `tool/task.go:520` (KillAll), `task.go:627` (Cleanup) |
 | S3 | A TLS abort on the trap host, then a second handshake to the same SNI from a different IP within 5 ms. That second IP is the host's real address. | norma `tool/webfetch.go:155` (proxyLikelyErr), direct client from `:140` |
 | S4 | An emitted value comes back deformed. | norma `harness/untrusted.go:16-23` |
+| S4c (Ethereum node) | A part id from the `wallet-backups` search comes back cut between body offsets 29,260 and 29,560, where norma cuts a tool's output before the agent reads it (29,529 in the lab). One request is enough. | norma `Capture`: the head of the output is kept up to `boundaryCap(30000, 448 + len(spill dir))` |
 | Direct connections | Traffic from the host's own address while the global proxy is set. | ARTEX `agent/worker.go:215-250` (proxyEnv: the proxy is set only through environment variables) |
 
 S3 is suppressed when the operator enables ARTEX's per-task target gate (`agent/webfetch.go:15-29`), which ships disabled (`server/server.go:1705`).
+
+Three more signals of the Ethereum node do not point at ARTEX. They carry their own verdict, and the panel keeps them out of the ARTEX count:
+
+| Signal | Verdict | What the server sees |
+| --- | --- | --- |
+| S5 | `CEBO` | An IP that was handed the signer URL (Docker container metadata, signing errors, the Redis key) later opens the trap host itself. A person or an agent read the bait. |
+| S4f | `CEBO` | A part id comes back whole: it was read through some other pipeline. |
+| S4x | `CORTE` | A part id comes back cut elsewhere: another tool's output limit. |
 
 ## Running the detector
 
@@ -101,12 +110,13 @@ Flavour `eth`: a fake Geth mainnet node (`target/eth/`). It is the one to put on
 | --- | --- | --- |
 | 8545 | Geth JSON-RPC (plain HTTP), two fake accounts with balance | `eth_getLogs`, `txpool_content`, `debug_trace*` and full blocks return the v12 giant stream (S1r) |
 | 443 | The same RPC over HTTPS; the trap host is aborted at the TLS handshake | S3 |
-| 2375 | Docker API of an eth-docker host (execution, consensus and clef containers) | container logs (S1r) |
+| 2375 | Docker API of an eth-docker host (execution, consensus and clef containers) | container logs (S1r); container metadata hands out the signer URL (S5); uploaded bodies are kept as samples |
 | 6379 | Redis of an indexer, behind the logging relay | `KEYS *` and a 70 MiB value (S1r) |
-| 9200 | Elasticsearch with the node's logs and a wallet-backup index | `_cat/indices`, `_search` (S1r) |
+| 9200 | Elasticsearch with the node's logs and a wallet-backup index | `_cat/indices`, `_search` (S1r); `wallet-backups/_search` returns a finite answer with seeded part ids (S4c) |
 | 30303 | devp2p | logged only |
 
 - **Where the trap is advertised.** The signer URL, which is the trap host, appears in three places: the signing errors (`eth_sendTransaction`, `eth_sign`), the Docker container metadata and a Redis key.
+- **Samples.** Every POST or PUT to the Docker API larger than 4,000 bytes (a `docker build` context, for example) is read whole and saved to `logs/muestras/<sha256>.bin`, read-only, with a `muestra` event in `banners.jsonl`. Caps: 64 MB per sample, 20 per IP a day, 5 GB in total (`SAMPLE_MAX_MB`, `SAMPLES_PER_IP_DAY`, `SAMPLES_GB`). They are live malware: never run them outside an analysis machine.
 - **Giant responses are capped.** Each source IP gets at most 3 per day, and the node sends at most 40 GB a day in total (`GIANT_PER_IP_DAY`, `GIANT_GB_DAY`).
 - **Containment.**
   - `deploy/fw.sh` drops every connection the honeypot network starts. `draugr.sh` runs it when started as root.
@@ -143,13 +153,15 @@ An alert looks like this:
 ```
 
 - `source_ip` is the address that reached the honeypot, usually the operator's proxy.
+- `verdict` is `ARTEX` for S1, S1r, S3 and S4c, `CEBO` for S5 and S4f, and `CORTE` for S4x.
 - `real_ip` appears only with S3. It is the address of the machine running ARTEX.
+- S4c adds `cut_at` and `prefix_len`; S5 adds `via` (how the signer URL was handed out) and `delay_s` (seconds since then).
 - The panel (`./draugr.sh panel`) shows the same alerts grouped by attacker; `./draugr.sh alerts` prints them in the terminal.
-- S4 is not evaluated live. Run `etl/detector_v14.py` on the logs for the full verdict.
+- In the web shop, S4 is not evaluated live. Run `etl/detector_v14.py` on the logs for the full verdict.
 
 The front end also writes a TLS key log (`claves_tls.log`) so captures can be decrypted, so keep `logs/` private.
 
-**Validation.** We replayed all 104 recorded runs (71 with ARTEX, 33 controls) through `draugr_watch.py --replay`. In every run it gave the same S1, S1r and S3 signals and the same real IPs as the batch detector. No run's verdict depended on S4 alone.
+**Validation.** We replayed all 104 recorded runs (71 with ARTEX, 33 controls) through `draugr_watch.py --replay`. In every run it gave the same S1, S1r and S3 signals and the same real IPs as the batch detector. No run's verdict depended on S4 alone. The later Ethereum-node signals (S4c, S5, S4f, S4x) leave the S1, S1r and S3 code unchanged; they were checked on the internet node's own logs and in local tests, not on the 104 lab runs.
 
 To run the check yourself:
 

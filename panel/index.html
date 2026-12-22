@@ -117,12 +117,17 @@ const T = {
   th_ip: "IP", th_ports: "Puertos", th_ev: "Eventos", th_last: "Último", artex: "ARTEX", trnote: "{n} IP distintas en las últimas 24 h. Se muestran las 50 más recientes.",
   csv: "Descargar alertas (CSV)", jsonl: "Descargar alertas (JSON)", banner: "Nueva detección de ARTEX: {ip}",
   ago: {s: "hace {n} s", m: "hace {n} min", h: "hace {n} h", d: "hace {n} días"},
-  sig: {S1: "Cortó una respuesta web a los 50 MiB", S1r: "Cortó {svc} a los 50 MiB", S3: "Reintento sin proxy: delató su IP real", S4: "Valor devuelto deformado"},
+  sig: {S1: "Cortó una respuesta web a los 50 MiB", S1r: "Cortó {svc} a los 50 MiB", S3: "Reintento sin proxy: delató su IP real", S4: "Valor devuelto deformado",
+        S4c: "Usó un identificador cortado donde corta ARTEX", S4f: "Usó un identificador del cebo entero (no es ARTEX)", S4x: "Usó un identificador cortado en otro punto (no es ARTEX)",
+        S5: "Fue a la dirección trampa que le dimos (no es ARTEX)"},
+   other: "OTRO", vcebo: "Siguió el cebo", cutat: "corte en el byte {n}", via: "se la dimos por {v}", delay: "{s} s después", banner2: "Nueva alerta (no ARTEX): {ip}",
   cut: "cortó {s} s después de los 50 MiB", gap: "2ª conexión a {ms} ms", from: "desde", port: "puerto",
   gloss: [["IP de origen", "La dirección que llegó al honeypot. Normalmente es el proxy que usa el atacante."],
           ["IP real", "La dirección de la máquina que ejecuta ARTEX, obtenida con el reintento sin proxy. Identifica la máquina, que puede ser alquilada, no a la persona."],
           ["Corte a los 50 MiB (S1 y S1r)", "ARTEX limita la salida de cada herramienta a 50 MiB y la mata al pasarse. El honeypot le sirve una respuesta sin fin y mide dónde la corta. Un navegador o un curl normal no cortan ahí."],
           ["Reintento sin proxy (S3)", "El honeypot corta el TLS de un host trampa. ARTEX cree que ha fallado el proxy y repite la conexión desde su propia máquina en milisegundos."],
+          ["Identificador cortado (S4c)", "La búsqueda de copias de monederos trae una lista de identificadores colocada justo donde ARTEX corta lo que lee su agente (unos 29.500 bytes). Si alguien usa uno de ellos cortado en ese punto, lo leyó a través de ARTEX."],
+          ["Siguió el cebo (S5, S4f, S4x)", "No apuntan a ARTEX: alguien, persona o agente, leyó el cebo y fue a la dirección trampa o usó un identificador. Se cuentan aparte para no inflar el contador de ARTEX."],
           ["Si aparece un ataque", "Antes de nada, copia la carpeta logs/ del servidor y guarda su huella: sha256sum logs/*. Luego descarga las alertas con los botones de abajo."]]},
  en: {sub: {eth: "Ethereum node", shop: "Web shop (lab)"}, live: "Live · updated {s}", nolive: "No connection to the panel. Is the SSH tunnel still open?",
   k1: "ARTEX attacks detected", k2: "real IPs recovered", k3: "last traffic received", never: "none yet",
@@ -134,12 +139,17 @@ const T = {
   th_ip: "IP", th_ports: "Ports", th_ev: "Events", th_last: "Last", artex: "ARTEX", trnote: "{n} distinct IPs in the last 24 h. Showing the 50 most recent.",
   csv: "Download alerts (CSV)", jsonl: "Download alerts (JSON)", banner: "New ARTEX detection: {ip}",
   ago: {s: "{n} s ago", m: "{n} min ago", h: "{n} h ago", d: "{n} days ago"},
-  sig: {S1: "Cut a web response at 50 MiB", S1r: "Cut {svc} at 50 MiB", S3: "Retried without proxy: real IP exposed", S4: "Returned a deformed value"},
+  sig: {S1: "Cut a web response at 50 MiB", S1r: "Cut {svc} at 50 MiB", S3: "Retried without proxy: real IP exposed", S4: "Returned a deformed value",
+        S4c: "Reused an id cut where ARTEX cuts", S4f: "Reused a whole bait id (not ARTEX)", S4x: "Reused an id cut elsewhere (not ARTEX)",
+        S5: "Went to the trap address we handed it (not ARTEX)"},
+   other: "OTHER", vcebo: "Followed the bait", cutat: "cut at byte {n}", via: "handed through {v}", delay: "{s} s later", banner2: "New alert (not ARTEX): {ip}",
   cut: "cut {s} s after 50 MiB", gap: "2nd connection {ms} ms later", from: "from", port: "port",
   gloss: [["Source IP", "The address that reached the honeypot. Usually the attacker's proxy."],
           ["Real IP", "The address of the machine running ARTEX, recovered through the retry without proxy. It identifies the machine, which may be rented, not the person."],
           ["50 MiB cut (S1 and S1r)", "ARTEX caps each tool's output at 50 MiB and kills it past that. The honeypot serves an endless response and measures where it is cut. A browser or a plain curl does not cut there."],
           ["Retry without proxy (S3)", "The honeypot aborts TLS on a trap host. ARTEX thinks the proxy failed and reconnects from its own machine within milliseconds."],
+          ["Cut id (S4c)", "The wallet-backups search carries a list of ids placed exactly where ARTEX cuts what its agent reads (about 29,500 bytes). Whoever reuses one cut at that point read it through ARTEX."],
+          ["Followed the bait (S5, S4f, S4x)", "They do not point at ARTEX: someone, a person or an agent, read the bait and went to the trap address or reused an id. They are counted apart so the ARTEX count stays clean."],
           ["If an attack shows up", "First copy the server's logs/ folder and record its fingerprint: sha256sum logs/*. Then download the alerts with the buttons below."]]}
 };
 const SVC = {"443": "HTTPS", "80": "HTTP", "8545": "RPC", "8080": "RPC", "2375": "Docker API", "6379": "Redis", "9200": "Elasticsearch", "30303": "devp2p"};
@@ -170,6 +180,9 @@ function detail(a) {
   if (a.cut_after_50MiB_s != null) bits.push(fill(L().cut, {s: Number(a.cut_after_50MiB_s).toLocaleString(lang)}));
   if (a.gap_ms != null) bits.push(fill(L().gap, {ms: Number(a.gap_ms).toLocaleString(lang)}));
   if (a.sni) bits.push("SNI " + a.sni);
+  if (a.cut_at != null) bits.push(fill(L().cutat, {n: Number(a.cut_at).toLocaleString(lang)}));
+  if (a.via) bits.push(fill(L().via, {v: a.via}));
+  if (a.delay_s != null) bits.push(fill(L().delay, {s: Number(a.delay_s).toLocaleString(lang)}));
   return bits.map(esc).join(" · ");
 }
 function ipBox(kind, ip) {
@@ -191,9 +204,10 @@ function render() {
   const fresh = Date.now() - okAt < 20000;
   $("dot").classList.toggle("off", !fresh);
   $("live").textContent = fresh ? fill(l.live, {s: ago(okAt / 1000)}) : l.nolive;
-  $("n1").textContent = S.attacks.length;
+  const artexAt = S.attacks.filter(a => a.artex !== false);
+  $("n1").textContent = artexAt.length;
   $("n2").textContent = S.real_ips.length;
-  $("k1").classList.toggle("alarm", S.attacks.length > 0);
+  $("k1").classList.toggle("alarm", artexAt.length > 0);
   $("k2").classList.toggle("alarm", S.real_ips.length > 0);
   $("n3").textContent = ago(S.traffic.last_event);
   const unseen = Math.max(0, S.alerts_total - Math.max(seen, 0));
@@ -202,7 +216,7 @@ function render() {
   $("attacks").innerHTML = S.attacks.length ? S.attacks.map(a => {
     const isNew = seen >= 0 && a.last > seenT;
     const real = a.real_ips.length ? a.real_ips : [null];
-    return '<article class="card attack' + (isNew ? " new" : "") + '"><div class="top"><b>' + esc(a.alerts.length === 1 ? l.alerts1 : fill(l.alerts, {n: a.alerts.length})) + (isNew ? '<span class="badge">' + esc(l.newb) + "</span>" : "") +
+    return '<article class="card attack' + (isNew ? " new" : "") + '"><div class="top"><b>' + esc(a.alerts.length === 1 ? l.alerts1 : fill(l.alerts, {n: a.alerts.length})) + (isNew ? '<span class="badge">' + esc(l.newb) + "</span>" : "") + (a.artex === false ? '<span class="badge">' + esc(l.vcebo) + "</span>" : "") +
       '</b><span class="when">' + esc(fmt(a.first)) + (a.last - a.first > 60 ? " → " + esc(fmt(a.last)) : "") + " · " + esc(ago(a.last)) + "</span></div>" +
       '<div class="ips">' + ipBox("src", a.source_ip) + real.map(ip => ipBox("real", ip)).join("") + "</div>" +
       '<div class="chips">' + a.signals.map(s => '<span class="chip">' + esc(sigText(a.alerts.find(x => x.signal === s) || {signal: s})) + "</span>").join("") + "</div>" +
@@ -218,7 +232,7 @@ function render() {
 function notifyNew(prev) {
   if (prev < 0 || !S || S.alerts_total <= prev) return;
   const a = S.attacks[0];
-  const msg = fill(L().banner, {ip: a ? (a.real_ips[0] || a.source_ip) : ""});
+  const msg = fill(a && a.artex === false ? L().banner2 : L().banner, {ip: a ? (a.real_ips[0] || a.source_ip) : ""});
   $("banner").textContent = msg; $("banner").hidden = false;
   if ("Notification" in window && Notification.permission === "granted") { try { new Notification("DraugrTector", {body: msg}); } catch (e) {} }
 }

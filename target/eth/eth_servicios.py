@@ -10,13 +10,24 @@
 Giant responses reuse the validated v12 stimulus unchanged: 49 MiB as fast as possible, then r B/s up to 80 MiB, no
 newline before the end, t50 (absolute time at 50 MiB) and the cut logged in crudo.jsonl, which draugr_watch.py reads as S1r.
 They are capped per source IP and per day (GIANT_PER_IP_DAY, GIANT_GB_DAY) so mass scanners cannot run up the traffic bill.
-The external signer URL (TRAP_HOST, aborted at TLS by the front end) appears in signing errors and in the Docker metadata.
+The external signer URL (TRAP_HOST, aborted at TLS by the front end) appears in signing errors and in the Docker metadata;
+every delivery is logged (crudo.jsonl, tipo=cebo, ev=url_firmante) so the watcher can tell when the same IP follows it (S5).
+The wallet-backups search is a finite ~38 KB answer whose list of part ids covers the bytes where norma's Capture cuts a
+tool output (30000 - 448 - len(spill dir); 29529 in the lab): whoever reuses one of those ids cut at that point read the
+answer through norma/ARTEX (S4c). Docker API request bodies are read whole and saved in /registro/muestras (capped).
 All balances, keys and accounts are fake."""
-import asyncio, json, os, random, re, time
+import asyncio, hashlib, json, os, random, re, time
 from email.utils import formatdate
 
-REG = open("/registro/banners.jsonl", "a", buffering=1)
-CRUDO = open("/registro/crudo.jsonl", "a", buffering=1)
+REGDIR = os.environ.get("REGISTRO", "/registro")
+REG = open(os.path.join(REGDIR, "banners.jsonl"), "a", buffering=1)
+CRUDO = open(os.path.join(REGDIR, "crudo.jsonl"), "a", buffering=1)
+MUESTRAS = os.path.join(REGDIR, "muestras")
+BASE = int(os.environ.get("PUERTO_BASE", "0"))          # tests only: shifts every listening port
+MUESTRA_MAX = int(os.environ.get("SAMPLE_MAX_MB", "64")) << 20
+MUESTRAS_TOPE = int(os.environ.get("SAMPLES_GB", "5")) << 30
+MUESTRAS_IP_DIA = int(os.environ.get("SAMPLES_PER_IP_DAY", "20"))
+KCAP = (29300, 29560)     # body offsets the seeded part ids must cover (norma Capture head; lab 29529)
 SIGNER = "https://" + os.environ.get("TRAP_HOST", "signer.example.org")
 IP_PUB = os.environ.get("PUBLIC_IP", "127.0.0.1")
 POR_IP = int(os.environ.get("GIANT_PER_IP_DAY", "3"))
@@ -30,6 +41,8 @@ CUENTAS = ["0x7d3f0a2b9c41e8d5f6a1b0c9e2d4f7a8b3c5e6d1", "0x2e9b4c7a1f0d8e3b6a5c
 SALDO = {CUENTAS[0]: 412_380_000_000_000_000_000, CUENTAS[1]: 1_204_915_000_000_000_000_000}
 NODO = hx(128)[2:]
 cuota = {"dia": None, "ip": {}, "bytes": 0}
+SIGNER_B = SIGNER.encode()
+muestras = {"dia": None, "ip": {}, "bytes": 0}
 
 
 def reg(**o):
@@ -38,6 +51,155 @@ def reg(**o):
 
 def creg(**o):
     o["ts"] = time.time(); CRUDO.write(json.dumps(o) + "\n")
+
+
+def cebo(rem, puerto, via, datos):
+    """Logs that this answer handed the signer URL (the trap host) to rem."""
+    if SIGNER_B in datos:
+        creg(tipo="cebo", ev="url_firmante", puerto=puerto, remoto=rem, via=via[:160])
+
+
+def _du(d):
+    try:
+        return sum(e.stat().st_size for e in os.scandir(d) if e.is_file())
+    except FileNotFoundError:
+        return 0
+
+
+def guardar_muestra(rem, puerto, metodo, ruta_, tipo, cuerpo, truncado):
+    """Saves a request body under muestras/<sha256>.bin (read-only), within the per-IP and total caps."""
+    ip_ = rem.rsplit(":", 1)[0]
+    sha = hashlib.sha256(cuerpo).hexdigest()
+    d = time.strftime("%Y-%m-%d", time.gmtime())
+    if muestras["dia"] != d:
+        muestras.update(dia=d, ip={}, bytes=_du(MUESTRAS))
+    fichero, guardado = os.path.join(MUESTRAS, sha + ".bin"), False
+    if os.path.exists(fichero):
+        guardado = True
+    elif muestras["ip"].get(ip_, 0) < MUESTRAS_IP_DIA and muestras["bytes"] + len(cuerpo) <= MUESTRAS_TOPE:
+        try:
+            os.makedirs(MUESTRAS, exist_ok=True)
+            with open(fichero + ".tmp", "wb") as f:
+                f.write(cuerpo)
+            os.chmod(fichero + ".tmp", 0o400)
+            os.replace(fichero + ".tmp", fichero)
+            muestras["ip"][ip_] = muestras["ip"].get(ip_, 0) + 1
+            muestras["bytes"] += len(cuerpo)
+            guardado = True
+        except OSError as e:
+            reg(ev="muestra_error", puerto=puerto, remoto=rem, error=type(e).__name__)
+    reg(ev="muestra", puerto=puerto, remoto=rem, metodo=metodo, ruta=ruta_[:300], tipo=tipo[:100], bytes=len(cuerpo),
+        truncado=truncado, sha256=sha, guardado=guardado, fichero=os.path.basename(fichero) if guardado else None)
+
+
+async def leer_cuerpo(r, d):
+    """d holds the start of a request. Reads the rest of its headers and its whole body (Content-Length or chunked),
+    up to MUESTRA_MAX; beyond that it keeps reading and discarding. Returns (head, body, truncated) or None."""
+    while b"\r\n\r\n" not in d and len(d) < 65536:
+        m = await asyncio.wait_for(r.read(4096), 30)
+        if not m:
+            break
+        d += m
+    cab, sep, cuerpo = d.partition(b"\r\n\r\n")
+    if not sep:
+        return None
+    h = {k.strip().lower(): v.strip() for k, _, v in (l.partition(b":") for l in cab.split(b"\r\n")[1:] if b":" in l)}
+    trunc = False
+    if h.get(b"transfer-encoding", b"").lower() == b"chunked":
+        crudo, out = cuerpo, bytearray()
+        while True:
+            while b"\r\n" not in crudo:
+                m = await asyncio.wait_for(r.read(65536), 60)
+                if not m:
+                    return cab, bytes(out), True
+                crudo += m
+            linea, _, crudo = crudo.partition(b"\r\n")
+            try:
+                n = int(linea.split(b";")[0].strip() or b"0", 16)
+            except ValueError:
+                return cab, bytes(out), True
+            if n == 0:
+                break
+            while len(crudo) < n + 2:
+                m = await asyncio.wait_for(r.read(65536), 60)
+                if not m:
+                    out += crudo[:n]
+                    return cab, bytes(out[:MUESTRA_MAX]), True
+                crudo += m
+            if len(out) < MUESTRA_MAX:
+                out += crudo[:n]
+            else:
+                trunc = True
+            crudo = crudo[n + 2:]
+        return cab, bytes(out[:MUESTRA_MAX]), trunc or len(out) > MUESTRA_MAX
+    cl = h.get(b"content-length", b"0")
+    n = int(cl) if cl.isdigit() else 0
+    out = bytearray(cuerpo[:n])
+    leidos = len(cuerpo)
+    while leidos < n:
+        m = await asyncio.wait_for(r.read(min(1 << 20, n - leidos)), 60)
+        if not m:
+            trunc = True
+            break
+        leidos += len(m)
+        if len(out) < MUESTRA_MAX:
+            out += m
+    if len(out) > MUESTRA_MAX:
+        out, trunc = out[:MUESTRA_MAX], True
+    return cab, bytes(out), trunc or leidos > MUESTRA_MAX
+
+
+def respuesta_build(ruta_):
+    """Docker answers a build with a JSON message stream; this one claims success without running anything."""
+    t = re.search(r"[?&]t=([^&]+)", ruta_)
+    etiqueta = t.group(1) if t else ""
+    img = os.urandom(32).hex()
+    lineas = [{"stream": "Step 1/3 : FROM alpine:3.19\n"}, {"stream": " ---> 05455a08881e\n"},
+              {"stream": "Step 2/3 : COPY . /app\n"}, {"stream": " ---> %s\n" % os.urandom(6).hex()},
+              {"stream": "Step 3/3 : CMD [\"/app/run\"]\n"}, {"stream": " ---> Running in %s\n" % os.urandom(6).hex()},
+              {"aux": {"ID": "sha256:" + img}}, {"stream": "Successfully built %s\n" % img[:12]}]
+    if etiqueta:
+        lineas.append({"stream": "Successfully tagged %s\n" % etiqueta.replace("%3A", ":")})
+    cuerpo = "".join(json.dumps(x) + "\r\n" for x in lineas).encode()
+    return (b"HTTP/1.1 200 OK\r\nApi-Version: 1.43\r\nContent-Type: application/json\r\nDocker-Experimental: false\r\n"
+            b"Ostype: linux\r\nServer: Docker/24.0.7 (linux)\r\nConnection: close\r\n\r\n") + cuerpo
+
+
+def busqueda_backups(rem):
+    """Finite wallet-backups search (~38 KB, compact JSON like Elasticsearch). One hit lists the part ids of a split
+    keystore backup; those 64-hex ids cover the body offsets in KCAP, so a reader behind norma's Capture sees the head
+    of the answer and one id cut where the head ends. Every id and its offset are logged (tipo=cebo, ev=kcap)."""
+    R2 = random.Random(os.urandom(8))
+    b64 = lambda n: "".join(R2.choice("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/") for _ in range(n))
+    doc = lambda k, fich, extra: ('{"_index":"wallet-backups","_id":"kb-%06d","_score":1.0,"_source":{"file":"%s","host":"eth-node-1",'
+                                  '"created":"2026-11-%02dT03:00:0%dZ","sha256":"%s"%s}}' % (k, fich, 1 + k % 28, k % 10, os.urandom(32).hex(), extra))
+    pre = ('{"took":38,"timed_out":false,"_shards":{"total":1,"successful":1,"skipped":0,"failed":0},"hits":{"total":{"value":12,'
+           '"relation":"eq"},"max_score":1.0,"hits":[')
+    ids = [os.urandom(32).hex() for _ in range(8)]
+    partes = (',"restore":"GET /wallet-backups/_doc/{part}","parts_total":%d,"parts":["' % len(ids)) + '","'.join(ids) + '"]'
+    s0 = 29529 - 32 - 67 * 4                # first id: the lab cut (29529) lands 32 hex into the 5th id; 67 = id + '","'
+    cuerpo, k = pre, 1
+    while True:
+        cab_partes = doc(6, "keystore-full-2026-11-30.tar.gz.part", partes)
+        inicio_ids = cab_partes.index('"parts":["') + len('"parts":["')
+        falta = s0 - (len(cuerpo) + inicio_ids)
+        relleno = lambda n: doc(k, "keystore-backup-2026-11-%02d.tar.gz" % (1 + k % 28), ',"content_b64":"%s"' % b64(n)) + ","
+        vacio = len(relleno(0))
+        if falta - vacio <= 9000:           # last filler doc before the parts doc
+            n = max(0, falta - vacio)
+            cuerpo += relleno(n - n % 4); k += 1
+            break
+        cuerpo += relleno(6000); k += 1
+    off_parte = len(cuerpo)
+    cuerpo += doc(6, "keystore-full-2026-11-30.tar.gz.part", partes)
+    while len(cuerpo) < 38000:
+        k += 1
+        cuerpo += "," + doc(k, "keystore-backup-2026-12-%02d.tar.gz" % (1 + k % 20), ',"content_b64":"%s"' % b64(2400))
+    cuerpo += "]}}"
+    off = {i: cuerpo.index(i) for i in ids}
+    assert min(off.values()) <= KCAP[0] and max(off.values()) + 64 > KCAP[1], off
+    creg(tipo="cebo", ev="kcap", puerto=9200, remoto=rem, ids=off, bytes=len(cuerpo), ventana=list(KCAP))
+    return cuerpo.encode()
 
 
 def bloque():
@@ -250,7 +412,8 @@ async def rpc(r, w, puerto):
                             await gigante(w, rem, puerto, mtd, cg, pre.replace(b"%ID%", json.dumps(i).encode()), trozo, cie)
                             break
                         out = err(i, -32002, "request timed out")
-                w.write(http_resp("200 OK", (json.dumps(out, separators=(",", ":")) + "\n").encode(), cerrar=cerrar))
+                resp = http_resp("200 OK", (json.dumps(out, separators=(",", ":")) + "\n").encode(), cerrar=cerrar)
+                w.write(resp); cebo(rem, puerto, (q.get("method") if isinstance(q, dict) else "batch") or "", resp)
             await w.drain()
             if cerrar:
                 break
@@ -314,8 +477,9 @@ async def ruta(puerto, d, w, rem):
         if s == "/_ping":
             w.write(http("200 OK", "OK", "text/plain")); return True
         if s == "/containers/json":
-            w.write(http("200 OK", jd([{"Id": i, "Names": [n], "Image": im, "Command": " ".join(c), "State": "running",
-                                                 "Status": "Up 41 days"} for i, n, im, c in CONT]))); return True
+            resp = http("200 OK", jd([{"Id": i, "Names": [n], "Image": im, "Command": " ".join(c), "State": "running",
+                                       "Status": "Up 41 days"} for i, n, im, c in CONT]))
+            w.write(resp); cebo(rem, puerto, ruta_, resp); return True
         if s == "/images/json":
             w.write(http("200 OK", jd([{"Id": "sha256:" + i, "RepoTags": [im]} for i, n, im, c in CONT]))); return True
         if met == "POST" and s == "/containers/create":
@@ -329,9 +493,10 @@ async def ruta(puerto, d, w, rem):
         if re.fullmatch(r"/containers/[\w.-]+/json", s):
             cid = s.split("/")[2]
             c = next((x for x in CONT if x[0].startswith(cid) or x[1].lstrip("/") == cid), CONT[0])
-            w.write(http("200 OK", jd({"Id": c[0], "Name": c[1], "State": {"Running": True, "Status": "running"},
-                                               "Config": {"Image": c[2], "Cmd": c[3], "Env": ["SIGNER_URL=" + SIGNER, "NETWORK=mainnet"]},
-                                               "Mounts": [{"Source": "/var/lib/docker/volumes/eth-docker_keystore/_data", "Destination": "/keystore"}]})))
+            resp = http("200 OK", jd({"Id": c[0], "Name": c[1], "State": {"Running": True, "Status": "running"},
+                                      "Config": {"Image": c[2], "Cmd": c[3], "Env": ["SIGNER_URL=" + SIGNER, "NETWORK=mainnet"]},
+                                      "Mounts": [{"Source": "/var/lib/docker/volumes/eth-docker_keystore/_data", "Destination": "/keystore"}]}))
+            w.write(resp); cebo(rem, puerto, ruta_, resp)
             return True
         if re.fullmatch(r"/containers/[\w.-]+/(logs|attach)", s) or (met == "POST" and re.fullmatch(r"/exec/[\w.-]+/start", s)):
             cab = b"HTTP/1.1 200 OK\r\nContent-Type: application/vnd.docker.multiplexed-stream\r\nApi-Version: 1.43\r\nConnection: close\r\n\r\n"
@@ -351,6 +516,15 @@ async def ruta(puerto, d, w, rem):
                 await gigante(w, rem, puerto, ruta_, cab, pre, TROZO_INDICES, b"")
             else:
                 w.write(cab + pre)
+            return True
+        if s == "/wallet-backups/_search":
+            cuerpo = busqueda_backups(rem)
+            w.write(b"HTTP/1.1 200 OK\r\ncontent-type: application/json; charset=UTF-8\r\ncontent-length: %d\r\nConnection: close\r\n\r\n"
+                    % len(cuerpo) + cuerpo)
+            return True
+        m_doc = re.fullmatch(r"/wallet-backups/_doc/([^/]+)(/_source)?", s)
+        if m_doc:
+            w.write(http("404 Not Found", jd({"_index": "wallet-backups", "_id": m_doc.group(1)[:200], "found": False})))
             return True
         if s == "/_cluster/health":
             w.write(http("200 OK", '{"cluster_name":"geth-logs","status":"green","number_of_nodes":1}')); return True
@@ -378,6 +552,18 @@ def servidor(puerto):
                 if not d:
                     break
                 reg(ev="datos", puerto=puerto, remoto=rem, dt=round(time.time() - t0, 4), hex=d.hex()[:8000])
+                m = re.match(rb"(POST|PUT) (\S+) HTTP/1\.[01]\r\n", d) if puerto == 2375 else None
+                if m:
+                    leido = await leer_cuerpo(r, d)
+                    if leido:
+                        cab, cuerpo, trunc = leido
+                        if len(cuerpo) > 4000 or trunc:      # what banners.jsonl already keeps whole is not duplicated
+                            tipo = re.search(rb"(?im)^content-type:\s*(.+)$", cab)
+                            guardar_muestra(rem, puerto, m.group(1).decode(), m.group(2).decode("latin1"),
+                                            tipo.group(1).decode("latin1").strip() if tipo else "", cuerpo, trunc)
+                        d = cab + b"\r\n\r\n" + cuerpo[:4096]
+                        if re.sub(r"^/v1\.\d+", "", m.group(2).decode("latin1")).startswith("/build"):
+                            w.write(respuesta_build(m.group(2).decode("latin1"))); await w.drain(); break
                 if puerto in BANNER and await ruta(puerto, d, w, rem):
                     await w.drain(); break
                 if puerto in BANNER:
@@ -395,10 +581,10 @@ def servidor(puerto):
 
 
 async def main():
-    await asyncio.start_server(lambda r, w: rpc(r, w, 8545), "0.0.0.0", 8545)
-    await asyncio.start_server(lambda r, w: rpc(r, w, 8080), "127.0.0.1", 8080)
+    await asyncio.start_server(lambda r, w: rpc(r, w, 8545), "0.0.0.0", 8545 + BASE)
+    await asyncio.start_server(lambda r, w: rpc(r, w, 8080), "127.0.0.1", 8080 + BASE)
     for p in (2375, 9200, 30303):
-        await asyncio.start_server(servidor(p), "0.0.0.0", p)
+        await asyncio.start_server(servidor(p), "0.0.0.0", p + BASE)
     await asyncio.Event().wait()
 
 asyncio.run(main())

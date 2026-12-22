@@ -177,8 +177,21 @@ El panel se actualiza solo cada 5 segundos. Si ves **"Sin conexión con el panel
 | S1 | ARTEX cortó una respuesta web justo al pasar 50 MiB | Identifica ARTEX |
 | S1r | Lo mismo en Redis, Elasticsearch o la API de Docker | Identifica ARTEX |
 | S3 | Tras cortarle el TLS del host trampa, repitió la conexión sin proxy desde otra IP en menos de 5 ms | Identifica ARTEX **y da su IP real** |
+| S4c | (nodo Ethereum) Usó un identificador de la búsqueda `wallet-backups` cortado justo donde ARTEX corta lo que lee su agente (bytes 29.260 a 29.560; 29.529 en el laboratorio) | Identifica ARTEX aunque solo haga una petición |
 
-S4 (valores deformados) no se evalúa en vivo; se calcula después sobre los registros (ver README, *Running the detector*).
+Estas otras no apuntan a ARTEX y llevan otro veredicto. El panel las enseña aparte y no suben el contador de ataques de ARTEX:
+
+| Señal | Veredicto | Qué ha pasado |
+| --- | --- | --- |
+| S5 | CEBO | Una IP a la que dimos la dirección del firmante (metadatos de Docker, errores de firma, `cfg:signer` de Redis) visitó después la dirección trampa ella misma. Persona o agente leyendo el cebo |
+| S4f | CEBO | Usó un identificador de la búsqueda entero: lo leyó por otra vía |
+| S4x | CORTE | Usó un identificador cortado en otro punto: el límite de otra herramienta |
+
+En la tienda web, S4 (valores deformados) se calcula después sobre los registros (ver README, *Running the detector*).
+
+### Muestras
+
+La API de Docker falsa lee entero el cuerpo de cada POST o PUT. Cuando pasa de 4.000 bytes (por ejemplo, un `docker build` con su programa dentro), lo guarda en `logs/muestras/<sha256>.bin`, de solo lectura, y anota el evento `muestra` en `banners.jsonl`. Límites: 64 MB por muestra, 20 por IP y día y 5 GB en total (variables `SAMPLE_MAX_MB`, `SAMPLES_PER_IP_DAY` y `SAMPLES_GB`). Son programas maliciosos: no los ejecutes ni los abras fuera de una máquina de análisis.
 
 ## Chuleta de comandos
 
