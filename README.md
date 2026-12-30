@@ -4,7 +4,7 @@ Companion code to the paper *Provoking the Harness: Active Server-Side Identific
 
 DraugrTector lets a defender identify the ARTEX agentic framework (commit 72fe3c3, bundled norma SDK v0.4.11) from its own server, and recover the real IP of the host that runs ARTEX. It works by serving stimuli that reach code paths hard-coded in norma and reading the result in the server's own logs. The detector is deterministic and uses no language model.
 
-**Distribution.** This package is confidential. It is shared with law enforcement before any public release.
+**Distribution.** Public since 30 December 2026. Before its public release, the package was shared with Spanish law enforcement.
 
 **Zenodo version.** The files deposited on Zenodo (DOI 10.5281/zenodo.25082591) are the git tag `zenodo-2026-12-11`. Later commits add the panel, the setup assistant and the manual; the detectors are unchanged.
 
