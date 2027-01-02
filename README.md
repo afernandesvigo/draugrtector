@@ -178,3 +178,7 @@ DT_RUNS=<runs> DT_CACHE=<cache> python3 etl/validar_vigilante.py
 ## Integrity
 
 `SHA256SUMS` lists the SHA-256 of every file in this version. The Zenodo deposit corresponds to the tag `zenodo-2026-12-11`; its `DraugrTector.tar.gz` has SHA-256 `29cc03ac2d41ebecb2df928a659aa655734accd1f51d80f26c33d7b03f0556ad`.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The paper (`paper.pdf`) is published on Zenodo under CC BY 4.0.
